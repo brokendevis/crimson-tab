@@ -1,24 +1,26 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { Provider } from './search.ts'
 import {
   defaults,
+  groupLimitIssue,
+  InvalidSettingsError,
   readSettings,
+  replaceSettings,
+  resetInvalidSettings,
   settingsFromStorage,
   settingsKey,
-  writeSettings,
-  type Settings,
-} from './settings.ts'
+  updateSettings,
+} from './settings.js'
 
-export function editableContent({ quote, groups, wallpaper }: Settings) {
+export function editableContent({ quote, groups, wallpaper }) {
   return { quote, groups, wallpaper }
 }
 
 export const useSettingsStore = defineStore('settings', () => {
   const settings = ref(defaults())
-  const loadState = ref<'loading' | 'ready' | 'invalid'>('loading')
+  const loadState = ref('loading')
 
-  function applySettings(value: Settings) {
+  function applySettings(value) {
     settings.value = value
     loadState.value = 'ready'
   }
@@ -27,10 +29,7 @@ export const useSettingsStore = defineStore('settings', () => {
     let active = true
     loadState.value = 'loading'
 
-    function onStorageChanged(
-      changes: Record<string, browser.storage.StorageChange>,
-      area: string,
-    ) {
+    function onStorageChanged(changes, area) {
       if (area !== 'local' || !(settingsKey in changes)) return
       try {
         applySettings(settingsFromStorage(changes[settingsKey].newValue))
@@ -44,8 +43,10 @@ export const useSettingsStore = defineStore('settings', () => {
       (saved) => {
         if (active && loadState.value === 'loading') applySettings(saved)
       },
-      () => {
-        if (active && loadState.value === 'loading') loadState.value = 'invalid'
+      (cause) => {
+        if (active && loadState.value === 'loading') {
+          loadState.value = cause instanceof InvalidSettingsError ? 'invalid' : 'unavailable'
+        }
       },
     )
 
@@ -55,22 +56,28 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  async function chooseProvider(provider: Provider) {
-    await writeSettings((current) => ({ ...current, provider }))
+  function chooseProvider(provider) {
+    return updateSettings((current) => ({ ...current, provider }))
   }
 
-  async function saveEdits(content: ReturnType<typeof editableContent>, baseline: string) {
-    await writeSettings((current) => {
+  function saveEdits(content, baseline) {
+    return updateSettings((current) => {
       if (JSON.stringify(editableContent(current)) !== baseline) {
         throw new Error('Another tab changed these settings. Reopen Edit before saving.')
       }
+      const issue = groupLimitIssue(content.groups, current.groups)
+      if (issue) throw new Error(issue)
       return { ...current, ...content }
     })
   }
 
-  async function restore(backup: Settings) {
-    await writeSettings(backup)
+  return {
+    settings,
+    loadState,
+    startSync,
+    chooseProvider,
+    saveEdits,
+    restore: replaceSettings,
+    resetInvalidSettings,
   }
-
-  return { settings, loadState, startSync, chooseProvider, saveEdits, restore }
 })

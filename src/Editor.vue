@@ -1,69 +1,71 @@
-<script setup lang="ts">
+<script setup>
 import { onMounted, ref, toRaw } from 'vue'
-import type { Group } from './defaults'
-import { encodeBackup, maxBackupBytes, parseSettings, readSettings } from './settings'
-import { editableContent, useSettingsStore } from './settingsStore'
-import { checkWallpaper, readWallpaper, wallpapers, wallpaperUrl } from './wallpaper'
+import {
+  encodeBackup,
+  groupLimitIssue,
+  maxBackupBytes,
+  parseBackup,
+  readSettings,
+} from './settings.js'
+import { editableContent, useSettingsStore } from './settingsStore.js'
+import { checkWallpaper, readWallpaper, wallpapers, wallpaperUrl } from './wallpaper.js'
 
 const store = useSettingsStore()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits(['close'])
 const draft = ref(structuredClone(toRaw(store.settings)))
 const baseline = JSON.stringify(editableContent(draft.value))
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref()
 const error = ref('')
+const backupWarning = ref('')
 const busy = ref(false)
 
 onMounted(() => dialog.value?.showModal())
 
-function message(cause: unknown) {
-  return cause instanceof Error ? cause.message : 'Could not update settings.'
-}
-
-async function save() {
+async function runEditorAction(action) {
   if (busy.value) return
   busy.value = true
   error.value = ''
   try {
-    const content = structuredClone(editableContent(toRaw(draft.value)))
-    await store.saveEdits(content, baseline)
-    emit('close')
+    await action()
   } catch (cause) {
-    error.value = message(cause)
+    error.value = cause instanceof Error ? cause.message : 'Could not update settings.'
   } finally {
     busy.value = false
   }
+}
+
+function save() {
+  if (store.loadState !== 'ready') return
+  return runEditorAction(async () => {
+    const content = structuredClone(editableContent(toRaw(draft.value)))
+    await store.saveEdits(content, baseline)
+    emit('close')
+  })
 }
 
 function cancel() {
   if (!busy.value) emit('close')
 }
 
-async function withSelectedFile(event: Event, action: (file: File) => Promise<void>) {
-  const input = event.currentTarget as HTMLInputElement
+function withSelectedFile(event, action) {
+  const input = event.currentTarget
   const file = input.files?.[0]
   if (!file || busy.value) return
-  busy.value = true
-  error.value = ''
-  try {
-    await action(file)
-  } catch (cause) {
-    error.value = message(cause)
-  } finally {
-    input.value = ''
-    busy.value = false
-  }
+  input.value = ''
+  return runEditorAction(() => action(file))
 }
 
-function upload(event: Event) {
+function upload(event) {
   return withSelectedFile(event, async (file) => {
     draft.value.wallpaper = await readWallpaper(file)
   })
 }
 
-async function exportBackup() {
-  error.value = ''
-  try {
+function exportBackup() {
+  return runEditorAction(async () => {
+    backupWarning.value = ''
     const current = await readSettings()
+    const issue = groupLimitIssue(current.groups)
     const backup = new Blob([encodeBackup(current)], { type: 'application/json' })
     const url = URL.createObjectURL(backup)
     const download = document.createElement('a')
@@ -71,18 +73,27 @@ async function exportBackup() {
     download.download = 'violet-start-settings.json'
     download.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-  } catch (cause) {
-    error.value = message(cause)
-  }
+    if (issue) backupWarning.value = `This backup exceeds the import limits. ${issue}`
+  })
 }
 
-function importBackup(event: Event) {
+function importBackup(event) {
   return withSelectedFile(event, async (file) => {
     if (file.size > maxBackupBytes) throw new Error('Backup is larger than 5 MiB.')
-    const imported = parseSettings(JSON.parse(await file.text()))
+    const imported = parseBackup(JSON.parse(await file.text()))
     await checkWallpaper(imported.wallpaper)
     if (!window.confirm('Replace saved settings and discard any unsaved edits?')) return
     await store.restore(imported)
+    emit('close')
+  })
+}
+
+function resetSettings() {
+  return runEditorAction(async () => {
+    if (!window.confirm('Replace invalid settings with defaults and discard any unsaved edits?')) {
+      return
+    }
+    await store.resetInvalidSettings()
     emit('close')
   })
 }
@@ -91,11 +102,11 @@ function addGroup() {
   draft.value.groups.push({ id: crypto.randomUUID(), name: 'New group', links: [] })
 }
 
-function addLink(group: Group) {
+function addLink(group) {
   group.links.push({ id: crypto.randomUUID(), title: '', url: '' })
 }
 
-function move<T>(items: T[], index: number, offset: number) {
+function move(items, index, offset) {
   const target = index + offset
   if (target >= 0 && target < items.length) {
     const [item] = items.splice(index, 1)
@@ -146,10 +157,14 @@ function move<T>(items: T[], index: number, offset: number) {
         <fieldset class="editor-group">
           <legend>Backup</legend>
           <button type="button" @click="exportBackup">Export saved settings</button>
+          <p v-if="backupWarning" role="status">{{ backupWarning }}</p>
           <label class="field backup-input"
             >Import backup
             <input type="file" accept=".json,application/json" @change="importBackup" />
           </label>
+          <button v-if="store.loadState === 'invalid'" type="button" @click="resetSettings">
+            Reset to defaults
+          </button>
         </fieldset>
 
         <div class="row groups-heading">
@@ -207,7 +222,9 @@ function move<T>(items: T[], index: number, offset: number) {
         </fieldset>
       </section>
       <footer class="editor-footer row">
-        <button type="submit" class="primary" :disabled="busy">Save</button>
+        <button type="submit" class="primary" :disabled="busy || store.loadState !== 'ready'">
+          Save
+        </button>
         <button type="button" :disabled="busy" @click="cancel">Cancel</button>
       </footer>
     </form>

@@ -8,15 +8,13 @@ export const providers = {
     address: 'https://duckduckgo.com/',
     parameter: 'q',
   },
-} as const
+}
 
-export type Provider = keyof typeof providers
-
-export function isProvider(value: unknown): value is Provider {
+export function isProvider(value) {
   return typeof value === 'string' && Object.hasOwn(providers, value)
 }
 
-export function searchUrl(provider: Exclude<Provider, 'firefox'>, query: string) {
+export function searchUrl(provider, query) {
   const { address, parameter } = providers[provider]
   const url = new URL(address)
   url.searchParams.set(parameter, query)

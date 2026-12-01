@@ -1,16 +1,4 @@
-export interface Link {
-  id: string
-  title: string
-  url: string
-}
-
-export interface Group {
-  id: string
-  name: string
-  links: Link[]
-}
-
-const presets: [string, [string, string][]][] = [
+const presets = [
   [
     'Tools',
     [
@@ -53,10 +41,9 @@ const presets: [string, [string, string][]][] = [
   ],
 ]
 
-export const defaultQuote =
-  "I wish I could stay in this moment forever...\nBut then it wouldn't be a moment."
+export const defaultQuote = 'Hack The Planet'
 
-export const defaultGroups: Group[] = presets.map(([name, links], groupIndex) => ({
+export const defaultGroups = presets.map(([name, links], groupIndex) => ({
   id: `group-${groupIndex}`,
   name,
   links: links.map(([title, url], linkIndex) => ({

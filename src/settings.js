@@ -1,12 +1,16 @@
 import { z } from 'zod'
-import { defaultGroups, defaultQuote } from './defaults.ts'
-import { isProvider, type Provider } from './search.ts'
-import { wallpaperSchema } from './wallpaper.ts'
+import { defaultGroups, defaultQuote } from './defaults.js'
+import { isProvider } from './search.js'
+import { wallpaperSchema } from './wallpaper.js'
 
 export const settingsKey = 'settings'
 export const maxBackupBytes = 5 * 1024 * 1024
+const maxGroups = 100
+const maxLinks = 1000
 
-function required(field: string) {
+export class InvalidSettingsError extends Error {}
+
+function required(field) {
   const error = `${field} is required.`
   return z.string({ error }).trim().min(1, error)
 }
@@ -36,7 +40,7 @@ const settingsSchema = z
       version: z.literal(1, { error: 'Unsupported settings version.' }),
       quote: z.string({ error: 'Invalid quote.' }),
       groups: z.array(groupSchema, { error: 'Invalid groups.' }),
-      provider: z.custom<Provider>(isProvider, 'Unknown search engine.'),
+      provider: z.custom(isProvider, 'Unknown search engine.'),
       wallpaper: wallpaperSchema,
     },
     { error: 'Invalid settings format.' },
@@ -49,16 +53,33 @@ const settingsSchema = z
     { path: ['groups'], message: 'Duplicate group or link ID.' },
   )
 
-export type Settings = z.infer<typeof settingsSchema>
+function linkCount(groups) {
+  return groups.reduce((total, group) => total + group.links.length, 0)
+}
 
-export function parseSettings(value: unknown): Settings {
+export function groupLimitIssue(groups, previousGroups = []) {
+  if (groups.length > Math.max(maxGroups, previousGroups.length))
+    return `Settings can contain at most ${maxGroups} groups.`
+  if (linkCount(groups) > Math.max(maxLinks, linkCount(previousGroups)))
+    return `Settings can contain at most ${maxLinks} links in total.`
+}
+
+function parseSettings(value) {
   const result = settingsSchema.safeParse(value)
   if (!result.success)
-    throw new Error(result.error.issues[0]?.message ?? 'Invalid settings format.')
+    throw new InvalidSettingsError(result.error.issues[0]?.message ?? 'Invalid settings format.')
   return result.data
 }
 
-export function encodeBackup(settings: Settings) {
+export function parseBackup(value) {
+  const settings = parseSettings(value)
+  const issue = groupLimitIssue(settings.groups)
+  if (issue) throw new Error(issue)
+  encodeBackup(settings)
+  return settings
+}
+
+export function encodeBackup(settings) {
   const json = JSON.stringify(settings)
   if (new TextEncoder().encode(json).byteLength > maxBackupBytes) {
     throw new Error('Settings exceed the 5 MiB backup limit.')
@@ -66,7 +87,7 @@ export function encodeBackup(settings: Settings) {
   return json
 }
 
-export function defaults(): Settings {
+export function defaults() {
   return {
     version: 1,
     quote: defaultQuote,
@@ -76,7 +97,7 @@ export function defaults(): Settings {
   }
 }
 
-export function settingsFromStorage(stored: unknown) {
+export function settingsFromStorage(stored) {
   return stored === undefined ? defaults() : parseSettings(stored)
 }
 
@@ -85,11 +106,30 @@ export async function readSettings() {
   return settingsFromStorage(stored[settingsKey])
 }
 
-export async function writeSettings(update: Settings | ((current: Settings) => Settings)) {
+function persistSettings(getNext) {
   return navigator.locks.request('violet-start-settings', async () => {
-    const next = parseSettings(typeof update === 'function' ? update(await readSettings()) : update)
+    const next = parseSettings(await getNext())
     encodeBackup(next)
     await browser.storage.local.set({ [settingsKey]: next })
-    return next
+  })
+}
+
+export function updateSettings(transform) {
+  return persistSettings(async () => transform(await readSettings()))
+}
+
+export function replaceSettings(settings) {
+  return persistSettings(() => settings)
+}
+
+export function resetInvalidSettings() {
+  return persistSettings(async () => {
+    try {
+      await readSettings()
+    } catch (cause) {
+      if (cause instanceof InvalidSettingsError) return defaults()
+      throw cause
+    }
+    throw new Error('Saved settings are already valid. Reopen Edit to see the current settings.')
   })
 }

@@ -1,12 +1,16 @@
 :root {
   color-scheme: dark;
   font-family: 'IBM Plex Mono', 'Cascadia Mono', 'DejaVu Sans Mono', monospace;
-  color: #f2eaf5;
-  background: #0e0912;
-  --accent: #d791f8;
-  --line: #b77ad2;
-  --surface: #110a16;
-  --muted: #bdaec6;
+  color: #f7edeb;
+  background: #100909;
+  --accent: #ff8d80;
+  --line: #da776d;
+  --surface: #180c0c;
+  --muted: #c7afaa;
+  --hover: #341915;
+  --focus: #ffb099;
+  --divider: #a2534b;
+  --selection: #52241f;
 }
 
 * {
@@ -39,7 +43,7 @@ button {
 }
 button:hover,
 select:hover {
-  background: #291633;
+  background: var(--hover);
 }
 button:disabled {
   cursor: default;
@@ -49,23 +53,28 @@ a {
   color: inherit;
 }
 :focus-visible {
-  outline: 2px solid #e1a7ff;
+  outline: 2px solid var(--focus);
   outline-offset: 4px;
 }
 
 .wallpaper {
   position: fixed;
   inset: 0;
-  background: #0e0912 right center / cover no-repeat;
+  background: #100909 right center / cover no-repeat;
   pointer-events: none;
   z-index: -1;
+}
+
+.wallpaper:not(.wallpaper-custom),
+.wallpaper-grid img {
+  filter: grayscale(1) sepia(1) saturate(5) hue-rotate(305deg);
 }
 
 .wallpaper-custom::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #09050de8, #09050dba 64%, #09050d55);
+  background: linear-gradient(90deg, #0d0606e8, #0d0606ba 64%, #0d060655);
 }
 
 .workspace {
@@ -103,7 +112,7 @@ a {
   align-items: stretch;
   min-height: 3.1rem;
   border: 1px solid var(--line);
-  background: #100a15eb;
+  background: #190d0deb;
 }
 .search input {
   flex: 1;
@@ -121,22 +130,22 @@ a {
   padding-inline: 1rem;
 }
 .search button:hover {
-  background: #291633;
+  background: var(--hover);
 }
 .search-engine {
   position: relative;
   display: grid;
   place-items: center;
   flex: 0 0 3.75rem;
-  border-inline: 1px solid #744987;
+  border-inline: 1px solid var(--divider);
   color: var(--accent);
   font-size: 0.8rem;
 }
 .search-engine:hover {
-  background: #291633;
+  background: var(--hover);
 }
 .search-engine:focus-within {
-  outline: 2px solid #e1a7ff;
+  outline: 2px solid var(--focus);
   outline-offset: -3px;
 }
 .search-engine select {
@@ -158,7 +167,7 @@ a {
   margin: 0;
   border: 1px solid var(--line);
   padding: 0.65rem 1rem 1rem;
-  background: #0d0810e8;
+  background: #160909e8;
 }
 .group legend {
   padding-inline: 0.48rem;
@@ -191,7 +200,7 @@ a {
   color: var(--accent);
 }
 .error {
-  color: #ffb6cd;
+  color: #ffb5ad;
   overflow-wrap: anywhere;
 }
 
@@ -244,11 +253,11 @@ a {
   padding: 0;
   border: 0;
   border-left: 1px solid var(--line);
-  background: #120b18;
+  background: #1a0d0d;
   color: inherit;
 }
 .editor::backdrop {
-  background: #07040980;
+  background: #0a040480;
 }
 .editor form {
   display: flex;
@@ -263,7 +272,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #744987;
+  border-bottom: 1px solid var(--divider);
 }
 .editor-header h1,
 .groups-heading h2 {
@@ -280,10 +289,10 @@ a {
   margin: 0.75rem 1.25rem 0;
 }
 .editor-footer {
-  border-top: 1px solid #744987;
+  border-top: 1px solid var(--divider);
 }
 .editor-footer .primary {
-  background: #382043;
+  background: var(--selection);
 }
 .field {
   display: grid;
@@ -312,7 +321,7 @@ a {
 .editor-group,
 .editor-wallpapers {
   margin: 0 0 1rem;
-  border: 1px solid #744987;
+  border: 1px solid var(--divider);
   min-width: 0;
 }
 .editor-group legend,
@@ -321,7 +330,7 @@ a {
   padding-inline: 0.35rem;
 }
 .editor-link {
-  border-top: 1px solid #4b2d54;
+  border-top: 1px solid #61342f;
   padding-top: 0.65rem;
   margin-top: 0.65rem;
 }
@@ -339,8 +348,8 @@ a {
   padding: 0.2rem;
 }
 .wallpaper-grid button[aria-pressed='true'] {
-  background: #382043;
-  border-color: #edb6ff;
+  background: var(--selection);
+  border-color: var(--focus);
 }
 .wallpaper-grid img,
 .custom-preview {

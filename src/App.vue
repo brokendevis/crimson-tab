@@ -1,17 +1,16 @@
-<script setup lang="ts">
+<script setup>
 import { storeToRefs } from 'pinia'
 import Editor from './Editor.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { isProvider, providers, searchUrl, type Provider } from './search'
-import { readSettings } from './settings'
-import { useSettingsStore } from './settingsStore'
-import { wallpaperUrl } from './wallpaper'
+import { isProvider, providers, searchUrl } from './search.js'
+import { useSettingsStore } from './settingsStore.js'
+import { wallpaperUrl } from './wallpaper.js'
 
 const store = useSettingsStore()
 const { settings, loadState } = storeToRefs(store)
 const query = ref('')
 const error = ref('')
-const pendingProvider = ref<Provider | null>(null)
+const pendingProvider = ref(null)
 const selectedProvider = computed(() => pendingProvider.value ?? settings.value.provider)
 const searching = ref(false)
 const canSearch = computed(
@@ -19,7 +18,7 @@ const canSearch = computed(
 )
 let selection = 0
 const editing = ref(false)
-const editButton = ref<HTMLButtonElement>()
+const editButton = ref()
 
 async function closeEditor() {
   editing.value = false
@@ -27,14 +26,14 @@ async function closeEditor() {
   editButton.value?.focus()
 }
 
-let stopSync: (() => void) | undefined
+let stopSync
 onMounted(() => {
   stopSync = store.startSync()
 })
 onUnmounted(() => stopSync?.())
 
-async function chooseProvider(event: Event) {
-  const select = event.target as HTMLSelectElement
+async function chooseProvider(event) {
+  const select = event.target
   const provider = select.value
   if (loadState.value !== 'ready' || searching.value || !isProvider(provider)) return
   const request = ++selection
@@ -52,10 +51,10 @@ async function chooseProvider(event: Event) {
 async function search() {
   const text = query.value.trim()
   if (!text || !canSearch.value) return
+  const provider = selectedProvider.value
   error.value = ''
   searching.value = true
   try {
-    const { provider } = await readSettings()
     if (provider === 'firefox') await browser.search.query({ text, disposition: 'CURRENT_TAB' })
     else window.location.assign(searchUrl(provider, text))
   } catch {
@@ -108,7 +107,10 @@ const placeholder = browser.i18n.getUILanguage().toLowerCase().startsWith('ru')
       <button type="submit" aria-label="Search" :disabled="!canSearch">↵</button>
     </form>
     <p v-if="loadState === 'invalid'" class="error" role="alert">
-      Could not load saved settings. You can restore a backup in Edit.
+      Saved settings are invalid. Open Edit to restore a backup or reset to defaults.
+    </p>
+    <p v-else-if="loadState === 'unavailable'" class="error" role="alert">
+      Could not access saved settings. Reload this tab to try again.
     </p>
     <p v-else-if="error" class="error" role="alert">{{ error }}</p>
     <div class="groups">
