@@ -63,10 +63,6 @@ async function search() {
     searching.value = false
   }
 }
-
-const placeholder = browser.i18n.getUILanguage().toLowerCase().startsWith('ru')
-  ? 'Поиск в интернете'
-  : 'Search the web'
 </script>
 
 <template>
@@ -90,7 +86,12 @@ const placeholder = browser.i18n.getUILanguage().toLowerCase().startsWith('ru')
       </button>
     </header>
     <form class="search" role="search" @submit.prevent="search">
-      <input v-model="query" type="search" :placeholder="placeholder" :aria-label="placeholder" />
+      <input
+        v-model="query"
+        type="search"
+        placeholder="Search the web"
+        aria-label="Search the web"
+      />
       <span class="search-engine" :title="`Search engine: ${providers[selectedProvider].label}`">
         <span aria-hidden="true">{{ providers[selectedProvider].short }} ▾</span>
         <select

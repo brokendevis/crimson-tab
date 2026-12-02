@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Crimson Tab",
-  "version": "0.1.1",
-  "description": "A customizable, terminal-inspired Firefox new tab.",
+  "version": "0.1.2",
+  "description": "A customizable, terminal-inspired home page and new tab for Firefox.",
   "browser_specific_settings": {
     "gecko": {
       "id": "violet-start@brokendevis.github.io",
@@ -11,5 +11,6 @@
     }
   },
   "chrome_url_overrides": { "newtab": "index.html" },
+  "chrome_settings_overrides": { "homepage": "index.html" },
   "permissions": ["storage", "search"]
 }
