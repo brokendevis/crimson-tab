@@ -1,6 +1,6 @@
 {
-  "name": "violet-start",
-  "version": "0.1.0",
+  "name": "crimson-tab",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -10,7 +10,7 @@
     "format": "prettier --write src",
     "format:check": "prettier --check src",
     "check": "pnpm format:check && pnpm build && web-ext lint --source-dir dist",
-    "package": "pnpm build && web-ext build --source-dir dist --artifacts-dir artifacts --filename violet-start-0.1.0.zip --overwrite-dest"
+    "package": "pnpm build && web-ext build --source-dir dist --artifacts-dir artifacts --filename crimson-tab-0.1.1.zip --overwrite-dest"
   },
   "dependencies": {
     "pinia": "^3.0.4",

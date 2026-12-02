@@ -70,7 +70,7 @@ function exportBackup() {
     const url = URL.createObjectURL(backup)
     const download = document.createElement('a')
     download.href = url
-    download.download = 'violet-start-settings.json'
+    download.download = 'crimson-tab-settings.json'
     download.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
     if (issue) backupWarning.value = `This backup exceeds the import limits. ${issue}`
